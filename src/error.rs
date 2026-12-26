@@ -23,8 +23,12 @@ pub enum SheafError {
     },
     /// Empty sheaf (no nodes).
     EmptySheaf,
-    /// Linear algebra failure.
-    SingularMatrix,
+    /// A number is NaN or infinite, or a tolerance is negative.
+    InvalidValue,
+    /// More than `MAX_DIM` dimensions, or too many edges.
+    TooLarge,
+    /// There is no edge with positive weight, so agreement is not known.
+    NothingToCompare,
 }
 
 impl fmt::Display for SheafError {
@@ -56,7 +60,9 @@ impl fmt::Display for SheafError {
                 )
             }
             Self::EmptySheaf => write!(f, "sheaf has no nodes"),
-            Self::SingularMatrix => write!(f, "singular matrix encountered"),
+            Self::InvalidValue => write!(f, "value is not finite, or tolerance is negative"),
+            Self::TooLarge => write!(f, "sheaf is too large"),
+            Self::NothingToCompare => write!(f, "no weighted edge to compare"),
         }
     }
 }

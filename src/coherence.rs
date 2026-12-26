@@ -2,88 +2,78 @@ use crate::error::SheafError;
 use crate::laplacian::SheafLaplacian;
 use crate::sheaf::CellularSheaf;
 
-/// Measures how well a belief assignment aligns across the sheaf.
+/// How well a belief assignment agrees across the sheaf.
 ///
-/// Alignment = 1 - ||L_F x|| / ||x|| (higher = more coherent).
-/// Per-edge disagreement = ||F_{ij} x_i - F_{ij} x_j|| where F_{ij} is the restriction map.
-/// Dominant mode = eigenvector of the smallest nonzero eigenvalue (most coherent non-trivial pattern).
+/// `alignment = 1 / (1 + d)`, where `d` is the weighted root mean square of
+/// `||F x_i - x_j||` over the edges. 1 means every edge agrees. It depends on
+/// the units of the beliefs; with identity maps it does not depend on the origin.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CoherenceMeasure {
-    /// Overall alignment score: 1 - ||L_F x|| / ||x||.
+    /// Overall alignment score in [0, 1].
     pub alignment: f64,
-    /// Per-edge disagreement values.
+    /// `||F x_i - x_j||` per edge, unweighted.
     pub disagreement: Vec<f64>,
-    /// Eigenvector of smallest nonzero eigenvalue.
+    /// Unit eigenvector of the smallest nonzero eigenvalue of the Laplacian;
+    /// empty if there is none.
     pub dominant_mode: Vec<f64>,
 }
 
 impl CoherenceMeasure {
-    /// Compute coherence measures for a flat belief vector.
-    pub fn from_flat(
-        sheaf: &CellularSheaf,
-        x: &[f64],
-        max_iter: usize,
-        tol: f64,
-    ) -> Result<Self, SheafError> {
-        sheaf.validate()?;
-        let total_dim: usize = sheaf.stalk_dims.iter().sum();
-        if x.len() != total_dim {
-            return Err(SheafError::BeliefDimensionMismatch {
-                agent: "global".into(),
-                expected: total_dim,
-                got: x.len(),
-            });
+    /// Coherence of a flat belief vector, every edge weighted equally.
+    pub fn from_flat(sheaf: &CellularSheaf, x: &[f64]) -> Result<Self, SheafError> {
+        let weights = vec![1.0; sheaf.restriction_maps.len()];
+        Self::weighted(sheaf, x, &weights)
+    }
+
+    /// Coherence with one non-negative weight per edge. An error if no weight
+    /// is positive: agreement is then not known.
+    pub fn weighted(sheaf: &CellularSheaf, x: &[f64], weights: &[f64]) -> Result<Self, SheafError> {
+        let residuals = sheaf.edge_residuals(x)?;
+        if weights.len() != residuals.len() || !weights.iter().all(|w| w.is_finite() && *w >= 0.0) {
+            return Err(SheafError::InvalidValue);
         }
-
-        let lap = SheafLaplacian::from_sheaf(sheaf)?;
-
-        // Alignment
-        let x_norm = norm(x);
-        let lx_norm = lap.residual_norm(x);
-        let alignment = if x_norm > 1e-15 {
-            1.0 - lx_norm / x_norm
-        } else {
-            1.0
-        };
-
-        // Per-edge disagreement
-        let mut offsets = Vec::with_capacity(sheaf.node_count());
-        let mut off = 0;
-        for &d in &sheaf.stalk_dims {
-            offsets.push(off);
-            off += d;
+        let total: f64 = weights.iter().sum();
+        if total <= 0.0 {
+            return Err(SheafError::NothingToCompare);
         }
-
-        let mut disagreement = Vec::new();
-        for (src, tgt, f_map) in &sheaf.restriction_maps {
-            let x_src = &x[offsets[*src]..offsets[*src] + sheaf.stalk_dims[*src]];
-            let x_tgt = &x[offsets[*tgt]..offsets[*tgt] + sheaf.stalk_dims[*tgt]];
-            // disagreement = ||F x_src - F x_tgt|| (for undirected, both directions)
-            let f_src = mat_vec(f_map, x_src);
-            let f_tgt = mat_vec(f_map, x_tgt);
-            let diff: Vec<f64> = f_src.iter().zip(&f_tgt).map(|(a, b)| a - b).collect();
-            disagreement.push(norm(&diff));
+        let disagreement: Vec<f64> = residuals
+            .iter()
+            .map(|r| r.iter().map(|v| v * v).sum::<f64>().sqrt())
+            .collect();
+        let mean: f64 = disagreement
+            .iter()
+            .zip(weights)
+            .map(|(d, w)| w / total * d * d)
+            .sum();
+        let pairs = SheafLaplacian::from_sheaf(sheaf)?.eigen();
+        let cut = pairs.last().map_or(0.0, |p| p.0.abs()) * 1e-9;
+        let dominant_mode = pairs
+            .into_iter()
+            .find(|p| p.0 > cut)
+            .map_or_else(Vec::new, |p| p.1);
+        let alignment = 1.0 / (1.0 + mean.sqrt());
+        if !alignment.is_finite() {
+            return Err(SheafError::InvalidValue);
         }
-
-        // Dominant mode: eigenvector of smallest eigenvalue
-        let (_, dominant_mode) = lap.smallest_eigenvalue(max_iter, tol);
-
         Ok(Self {
-            alignment: alignment.clamp(0.0, 1.0),
+            alignment,
             disagreement,
             dominant_mode,
         })
     }
 
-    /// Compute coherence from per-node values.
-    pub fn from_values(
-        sheaf: &CellularSheaf,
-        values: &[Vec<f64>],
-        max_iter: usize,
-        tol: f64,
-    ) -> Result<Self, SheafError> {
+    /// Coherence from per-node values.
+    pub fn from_values(sheaf: &CellularSheaf, values: &[Vec<f64>]) -> Result<Self, SheafError> {
+        if values.len() != sheaf.node_count()
+            || values
+                .iter()
+                .zip(&sheaf.stalk_dims)
+                .any(|(v, &d)| v.len() != d)
+        {
+            return Err(SheafError::InvalidNode(values.len()));
+        }
         let flat: Vec<f64> = values.iter().flatten().copied().collect();
-        Self::from_flat(sheaf, &flat, max_iter, tol)
+        Self::from_flat(sheaf, &flat)
     }
 
     /// True if alignment is above a threshold.
@@ -103,14 +93,4 @@ impl CoherenceMeasure {
     pub fn max_disagreement(&self) -> f64 {
         self.disagreement.iter().cloned().fold(0.0_f64, f64::max)
     }
-}
-
-fn mat_vec(m: &[Vec<f64>], v: &[f64]) -> Vec<f64> {
-    m.iter()
-        .map(|row| row.iter().zip(v.iter()).map(|(a, b)| a * b).sum())
-        .collect()
-}
-
-fn norm(v: &[f64]) -> f64 {
-    v.iter().map(|x| x * x).sum::<f64>().sqrt()
 }

@@ -11,7 +11,7 @@ pub struct AgentBelief {
     pub id: String,
     /// Belief vector (lives in the stalk space).
     pub belief_vector: Vec<f64>,
-    /// Confidence in this belief (0..1).
+    /// Confidence in this belief (0..1). An edge weighs the product of its two.
     pub confidence: f64,
 }
 
@@ -102,6 +102,12 @@ impl AgentSheaf {
             }
         }
 
+        let fits = agents.len().checked_mul(stalk_dim);
+        if !matches!(fits, Some(d) if d <= crate::sheaf::MAX_DIM)
+            || edges.len() > crate::sheaf::MAX_EDGES
+        {
+            return Err(SheafError::TooLarge);
+        }
         let identity = {
             let mut m = vec![vec![0.0; stalk_dim]; stalk_dim];
             for (i, row) in m.iter_mut().enumerate() {
@@ -135,10 +141,41 @@ impl AgentSheaf {
         SheafLaplacian::from_sheaf(&self.sheaf)
     }
 
-    /// Measure coherence of current beliefs.
-    pub fn coherence(&self, max_iter: usize, tol: f64) -> Result<CoherenceMeasure, SheafError> {
-        let flat = self.flat_beliefs();
-        CoherenceMeasure::from_flat(&self.sheaf, &flat, max_iter, tol)
+    /// Coherence of the current beliefs, each edge weighted by the product of
+    /// its two agents' confidences.
+    pub fn coherence(&self) -> Result<CoherenceMeasure, SheafError> {
+        self.check_agents()?;
+        let weights = self
+            .sheaf
+            .restriction_maps
+            .iter()
+            .map(
+                |(i, j, _)| match (self.agents.get(*i), self.agents.get(*j)) {
+                    (Some(a), Some(b)) => Ok(a.confidence * b.confidence),
+                    _ => Err(SheafError::InvalidEdge(*i, *j)),
+                },
+            )
+            .collect::<Result<Vec<_>, _>>()?;
+        CoherenceMeasure::weighted(&self.sheaf, &self.flat_beliefs(), &weights)
+    }
+
+    fn check_agents(&self) -> Result<(), SheafError> {
+        if self.agents.len() != self.sheaf.node_count() {
+            return Err(SheafError::InvalidNode(self.agents.len()));
+        }
+        for (a, &d) in self.agents.iter().zip(&self.sheaf.stalk_dims) {
+            if a.belief_vector.len() != d {
+                return Err(SheafError::BeliefDimensionMismatch {
+                    agent: a.id.clone(),
+                    expected: d,
+                    got: a.belief_vector.len(),
+                });
+            }
+            if !(0.0..=1.0).contains(&a.confidence) {
+                return Err(SheafError::InvalidValue);
+            }
+        }
+        Ok(())
     }
 
     /// Check if current beliefs form a global section.
