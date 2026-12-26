@@ -90,7 +90,9 @@ impl SheafLaplacian {
         // We approximate by doing shifted power iteration
         let mut v: Vec<f64> = (0..n).map(|i| ((i + 1) as f64).sqrt()).collect();
         let v_norm = norm(&v);
-        for x in &mut v { *x /= v_norm; }
+        for x in &mut v {
+            *x /= v_norm;
+        }
         for _ in 0..max_iter {
             // Apply (L - shift*I)
             let mut lv = self.apply(&v);
@@ -127,7 +129,9 @@ impl SheafLaplacian {
         // Use a non-uniform seed to avoid landing in the null space
         let mut v: Vec<f64> = (0..n).map(|i| ((i + 1) as f64).sqrt()).collect();
         let v_norm = norm(&v);
-        for x in &mut v { *x /= v_norm; }
+        for x in &mut v {
+            *x /= v_norm;
+        }
         let mut eigenvalue = 0.0;
 
         for _ in 0..max_iter {
@@ -163,7 +167,10 @@ impl SheafLaplacian {
         let mut deflated = self.matrix.clone();
 
         for _ in 0..n {
-            let lap = SheafLaplacian { matrix: deflated.clone(), n };
+            let lap = SheafLaplacian {
+                matrix: deflated.clone(),
+                n,
+            };
             let (ev, v) = lap.power_iteration(max_iter, 1e-10);
             eigenvalues.push(ev);
             // Deflate: remove component along v

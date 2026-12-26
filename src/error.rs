@@ -30,13 +30,30 @@ pub enum SheafError {
 impl fmt::Display for SheafError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::DimensionMismatch { edge, expected_rows, expected_cols, got_rows, got_cols } => {
-                write!(f, "restriction map on edge {:?}: expected {}x{}, got {}x{}", edge, expected_rows, expected_cols, got_rows, got_cols)
+            Self::DimensionMismatch {
+                edge,
+                expected_rows,
+                expected_cols,
+                got_rows,
+                got_cols,
+            } => {
+                write!(
+                    f,
+                    "restriction map on edge {:?}: expected {}x{}, got {}x{}",
+                    edge, expected_rows, expected_cols, got_rows, got_cols
+                )
             }
             Self::InvalidNode(i) => write!(f, "invalid node index {i}"),
             Self::InvalidEdge(i, j) => write!(f, "invalid edge ({i}, {j})"),
-            Self::BeliefDimensionMismatch { agent, expected, got } => {
-                write!(f, "agent '{agent}': belief vector length {got}, expected {expected}")
+            Self::BeliefDimensionMismatch {
+                agent,
+                expected,
+                got,
+            } => {
+                write!(
+                    f,
+                    "agent '{agent}': belief vector length {got}, expected {expected}"
+                )
             }
             Self::EmptySheaf => write!(f, "sheaf has no nodes"),
             Self::SingularMatrix => write!(f, "singular matrix encountered"),

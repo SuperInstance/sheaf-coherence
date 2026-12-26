@@ -19,7 +19,12 @@ pub struct CoherenceMeasure {
 
 impl CoherenceMeasure {
     /// Compute coherence measures for a flat belief vector.
-    pub fn from_flat(sheaf: &CellularSheaf, x: &[f64], max_iter: usize, tol: f64) -> Result<Self, SheafError> {
+    pub fn from_flat(
+        sheaf: &CellularSheaf,
+        x: &[f64],
+        max_iter: usize,
+        tol: f64,
+    ) -> Result<Self, SheafError> {
         sheaf.validate()?;
         let total_dim: usize = sheaf.stalk_dims.iter().sum();
         if x.len() != total_dim {
@@ -71,7 +76,12 @@ impl CoherenceMeasure {
     }
 
     /// Compute coherence from per-node values.
-    pub fn from_values(sheaf: &CellularSheaf, values: &[Vec<f64>], max_iter: usize, tol: f64) -> Result<Self, SheafError> {
+    pub fn from_values(
+        sheaf: &CellularSheaf,
+        values: &[Vec<f64>],
+        max_iter: usize,
+        tol: f64,
+    ) -> Result<Self, SheafError> {
         let flat: Vec<f64> = values.iter().flatten().copied().collect();
         Self::from_flat(sheaf, &flat, max_iter, tol)
     }

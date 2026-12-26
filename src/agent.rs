@@ -84,7 +84,10 @@ impl AgentSheaf {
     }
 
     /// Build an agent sheaf with custom edges and identity restriction maps.
-    pub fn with_edges(agents: Vec<AgentBelief>, edges: &[(usize, usize)]) -> Result<Self, SheafError> {
+    pub fn with_edges(
+        agents: Vec<AgentBelief>,
+        edges: &[(usize, usize)],
+    ) -> Result<Self, SheafError> {
         if agents.is_empty() {
             return Err(SheafError::EmptySheaf);
         }
@@ -121,7 +124,10 @@ impl AgentSheaf {
 
     /// Flatten all agent beliefs into a single vector.
     pub fn flat_beliefs(&self) -> Vec<f64> {
-        self.agents.iter().flat_map(|a| a.belief_vector.iter().copied()).collect()
+        self.agents
+            .iter()
+            .flat_map(|a| a.belief_vector.iter().copied())
+            .collect()
     }
 
     /// Compute the sheaf Laplacian.
@@ -137,7 +143,11 @@ impl AgentSheaf {
 
     /// Check if current beliefs form a global section.
     pub fn global_section(&self, tol: f64) -> Result<GlobalSection, SheafError> {
-        let values: Vec<Vec<f64>> = self.agents.iter().map(|a| a.belief_vector.clone()).collect();
+        let values: Vec<Vec<f64>> = self
+            .agents
+            .iter()
+            .map(|a| a.belief_vector.clone())
+            .collect();
         GlobalSection::new(&self.sheaf, values, tol)
     }
 

@@ -165,7 +165,10 @@ mod tests {
         let lap = SheafLaplacian::from_sheaf(&s).unwrap();
         let x = vec![1.0, 0.0, 1.0, 0.0, 1.0, 0.0]; // same value at each node
         let q = lap.quadratic_form(&x);
-        assert!(q.abs() < 1e-10, "constant section should have zero energy, got {q}");
+        assert!(
+            q.abs() < 1e-10,
+            "constant section should have zero energy, got {q}"
+        );
     }
 
     #[test]
@@ -186,10 +189,16 @@ mod tests {
         let lap = SheafLaplacian::from_sheaf(&s).unwrap();
         // [[1,-1],[-1,1]] has eigenvalues 0 and 2
         let (largest, _) = lap.power_iteration(500, 1e-10);
-        assert!((largest - 2.0).abs() < 0.05, "largest eigenvalue should be ~2, got {largest}");
+        assert!(
+            (largest - 2.0).abs() < 0.05,
+            "largest eigenvalue should be ~2, got {largest}"
+        );
         // Smallest should be near 0
         let (smallest, _) = lap.smallest_eigenvalue(500, 1e-10);
-        assert!(smallest.abs() < 0.05, "smallest eigenvalue should be ~0, got {smallest}");
+        assert!(
+            smallest.abs() < 0.05,
+            "smallest eigenvalue should be ~0, got {smallest}"
+        );
     }
 
     // ── GlobalSection ───────────────────────────────────────────
@@ -245,7 +254,11 @@ mod tests {
         let s = CellularSheaf::path(2, 1).unwrap();
         let x = vec![1.0, -1.0]; // opposite beliefs
         let c = CoherenceMeasure::from_flat(&s, &x, 100, 1e-10).unwrap();
-        assert!(c.alignment < 0.01, "alignment should be near 0, got {}", c.alignment);
+        assert!(
+            c.alignment < 0.01,
+            "alignment should be near 0, got {}",
+            c.alignment
+        );
     }
 
     #[test]
@@ -255,7 +268,11 @@ mod tests {
         let x = vec![1.0, 0.0, 1.0, 0.0, 0.8, 0.6];
         let c = CoherenceMeasure::from_flat(&s, &x, 100, 1e-10).unwrap();
         // Not perfectly aligned (third agent differs), not maximally misaligned
-        assert!(c.alignment > 0.0 && c.alignment < 1.0, "alignment = {}", c.alignment);
+        assert!(
+            c.alignment > 0.0 && c.alignment < 1.0,
+            "alignment = {}",
+            c.alignment
+        );
     }
 
     #[test]
